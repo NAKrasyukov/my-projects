@@ -17,7 +17,7 @@ USE ' + QUOTENAME(name) + N';
 DECLARE FileCursor CURSOR LOCAL FAST_FORWARD FOR
 SELECT 
     name,
-    CEILING(FILEPROPERTY(name, ''SpaceUsed'') * 8.0 / 1024.0) + 1
+    CEILING(FILEPROPERTY(name, ''SpaceUsed'') * 8.0 / 1024.0) + 1 - 10000
 FROM sys.database_files
 WHERE type_desc = ''ROWS'';
 
@@ -42,17 +42,20 @@ BEGIN
         @TargetSize AS InitialTargetSize,
         @MinSize AS MinSize;
 
-    WHILE @TargetSize > @MinSize
+    IF @TargetSize > 20000
     BEGIN
-        SET @TargetSize *= @Factor;
+        WHILE @TargetSize > @MinSize
+        BEGIN
+            SET @TargetSize *= @Factor;
 
-        DBCC SHRINKFILE(@FileName, @TargetSize);
+            DBCC SHRINKFILE(@FileName, @TargetSize);
 
-        SET @msg  = CONCAT(''Shrink file completed. Target Size: '', 
-             @TargetSize, '' MB. Timestamp: '', CURRENT_TIMESTAMP);
-        RAISERROR(@msg, 1, 1) WITH NOWAIT;
+            SET @msg  = CONCAT(''Shrink file completed. Target Size: '', 
+                 @TargetSize, '' MB. Timestamp: '', CURRENT_TIMESTAMP);
+            RAISERROR(@msg, 1, 1) WITH NOWAIT;
 
-        WAITFOR DELAY ''00:00:01'';
+            WAITFOR DELAY ''00:00:01'';
+        END;
     END;
 
     FETCH NEXT FROM FileCursor INTO @FileName, @MinSize;
